@@ -64,7 +64,10 @@ actor PairingClient {
     private func attemptPairVerify() async throws {
         let response = try await sendRequest(try RPPairingMessage.createPairVerify())
         guard let response else { throw PairingClientError.badResponse(nil) }
-        _ = try RPPairingMessage.fromJSON(response) // will throw if its an invalid response, but can be safely ignored
+        guard let object = try? JSONSerialization.jsonObject(with: response) as? [String: Any],
+              object["response"] != nil else {
+            throw PairingClientError.badResponse(response)
+        }
     }
     
     private func sendPairingData(tlv8Items: [TLV8Item], startNewSession: Bool = true) async throws -> [TLV8Item] {
@@ -78,12 +81,17 @@ actor PairingClient {
             throw PairingClientError.badResponse(nil)
         }
         
-        let message = try RPPairingMessage.fromJSON(responseData)
-        guard let tlv8Items = try message.extractPairingTLV8() else {
+        guard let object = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+              let event = object["event"] as? [String: Any],
+              let wrapper = event["_0"] as? [String: Any],
+              let pairingData = wrapper["pairingData"] as? [String: Any],
+              let payload = pairingData["_0"] as? [String: Any],
+              let encoded = payload["data"] as? String,
+              let tlv8Data = Data(base64Encoded: encoded) else {
             throw PairingClientError.badResponse(responseData)
         }
         
-        return tlv8Items
+        return try TLV8.deserialize(input: tlv8Data)
     }
     
     private func sendPairVerifyFailed() async throws {
