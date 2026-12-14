@@ -8,7 +8,13 @@ import Foundation
         
         @_spi(Package) public struct Info: Codable, Sendable {
             @_spi(Package) public var key: Data
+            @_spi(Package) public var peerConnectionsInfo = [PeerConnection()]
             @_spi(Package) public var transportProtocolType = "tcp"
+        }
+        
+        @_spi(Package) public struct PeerConnection: Codable, Sendable {
+            @_spi(Package) public var owningPID = Int(ProcessInfo.processInfo.processIdentifier)
+            @_spi(Package) public var owningProcessName = "CoreDeviceService"
         }
     }
     

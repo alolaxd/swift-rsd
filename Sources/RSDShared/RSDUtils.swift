@@ -6,7 +6,7 @@ import SwiftyJSON
     sequenceNumber: Int, 
     originatedBy origin: String = "host"
 ) throws -> Data {
-    try JSONSerialization.data(withJSONObject: [
+    try jsonData([
         "message": [
             "plain": [
                 "_0": JSONSerialization.jsonObject(with: data)
@@ -38,10 +38,10 @@ import SwiftyJSON
     sequenceNumber: Int, 
     originatedBy origin: String = "host"
 ) throws -> Data {
-    try JSONSerialization.data(withJSONObject: [
+    try jsonData([
         "message": [
             "streamEncrypted": [
-                "_0": ciphertext
+                "_0": ciphertext.base64EncodedString()
             ]
         ],
         "originatedBy": origin,
@@ -63,4 +63,11 @@ import SwiftyJSON
 
 @_spi(Package) public func unwrapEncryptedEnvelope(_ data: Data) throws -> Data? {
     try unwrapEncryptedEnvelope(JSON(data: data))
+}
+
+private func jsonData(_ object: [String: Any]) throws -> Data {
+    guard JSONSerialization.isValidJSONObject(object) else {
+        throw RSDError.invalidState("Envelope contains a value that can't be encoded as JSON")
+    }
+    return try JSONSerialization.data(withJSONObject: object)
 }
