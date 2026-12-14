@@ -18,7 +18,7 @@ import Sock
     }
 }
 
-private enum CDTunnelError: Error {
+private enum CDTunnelError: LocalizedError {
     case invalidMagic
     case invalidResponse
     case invalidMTU
@@ -26,6 +26,18 @@ private enum CDTunnelError: Error {
     case invalidIPv6Packet
     case invalidTunnelAddress
     case tunnelNotEstablished
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidMagic: "The tunnel sent a packet with a bad header."
+        case .invalidResponse: "The device sent an unexpected service list."
+        case .invalidMTU: "The tunnel reported an invalid packet size."
+        case .connectionClosed: "The tunnel connection closed."
+        case .invalidIPv6Packet: "The tunnel sent an invalid packet."
+        case .invalidTunnelAddress: "The tunnel sent an invalid address."
+        case .tunnelNotEstablished: "The tunnel isn't connected."
+        }
+    }
 }
 
 private struct CDTunnelHandshakeResponse: Decodable {
@@ -138,10 +150,13 @@ private struct CDTunnelHandshakeResponse: Decodable {
         var result: [String: RSDServiceInfo] = [:]
         for (serviceName, value) in services {
             guard case let .dictionary(service) = value,
-                  let port = Self.servicePort(from: service["Port"]),
-                  case let .dictionary(properties)? = service["Properties"],
-                  case let .bool(usesRemoteXPC)? = properties["UsesRemoteXPC"] else {
-                throw CDTunnelError.invalidResponse
+                  let port = Self.servicePort(from: service["Port"]) else {
+                continue
+            }
+            var usesRemoteXPC = false
+            if case let .dictionary(properties)? = service["Properties"],
+               case let .bool(flag)? = properties["UsesRemoteXPC"] {
+                usesRemoteXPC = flag
             }
 
             result[serviceName] = RSDServiceInfo(
@@ -205,11 +220,14 @@ private struct CDTunnelHandshakeResponse: Decodable {
     }
 
     private static func servicePort(from value: RemoteXPCValue?) -> UInt16? {
-        guard case let .string(rawPort)? = value,
-              let port = UInt16(rawPort),
-              port != 0 else {
-            return nil
+        let port: UInt16?
+        switch value {
+        case .string(let raw)?: port = UInt16(raw)
+        case .uint64(let raw)?: port = UInt16(exactly: raw)
+        case .int64(let raw)?: port = UInt16(exactly: raw)
+        default: port = nil
         }
+        guard let port, port != 0 else { return nil }
         return port
     }
 }
