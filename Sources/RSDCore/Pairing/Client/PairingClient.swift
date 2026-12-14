@@ -104,9 +104,9 @@ actor PairingClient {
         let initialPayload = pairVerifySession.initialTLV8Payload()
         let devicePublicKeyTLV8 = try await sendPairingData(tlv8Items: initialPayload)
 
-        guard devicePublicKeyTLV8.first(where: { $0.type == .errorResponse }) == nil else {
-            try await sendPairVerifyFailed()
-            throw PairingClientError.pairVerifyFailed
+        if let error = devicePublicKeyTLV8.first(where: { $0.type == .errorResponse }) {
+            try? await sendPairVerifyFailed()
+            throw PairingClientError.pairVerifyFailed(step: 2, code: error.value.first)
         }
 
         try validateTLV8State(expected: 0x02, items: devicePublicKeyTLV8)
@@ -125,9 +125,9 @@ actor PairingClient {
             startNewSession: false
         )
         
-        guard verificationTLV8.first(where: { $0.type == .errorResponse }) == nil else {
-            try await sendPairVerifyFailed()
-            throw PairingClientError.pairVerifyFailed
+        if let error = verificationTLV8.first(where: { $0.type == .errorResponse }) {
+            try? await sendPairVerifyFailed()
+            throw PairingClientError.pairVerifyFailed(step: 4, code: error.value.first)
         }
         
         try validateTLV8State(expected: 0x04, items: verificationTLV8)
